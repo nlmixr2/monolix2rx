@@ -137,6 +137,10 @@
   and caret.  They were only printed to the console because the header
   written to the error report first suppressed them.
 
+* A syntax-error report no longer prints an error's line a second time
+  before the next error, and the source lines after the last error no
+  longer start with an empty line carrying the error's line number.
+
 * Added thread-safety comment to `src/shared.c` documenting that the global
   parser state is intentionally not mutex-protected, consistent with R's
   single-threaded execution model.
