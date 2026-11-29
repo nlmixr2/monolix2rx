@@ -1,32 +1,42 @@
 
 pkgTheo <- system.file("theo", package="monolix2rx")
 
+# Skips when vdiffr (a Suggests) is missing.  The plot snapshots are announced
+# first, because testthat deletes the snapshot files of a test that does not
+# take them, whether it skips or an if() leaves them out.
+.skipWithoutVdiffr <- function(snaps) {
+  for (.snap in snaps) {
+    testthat::announce_snapshot_file(name = paste0(.snap, ".svg"))
+  }
+  skip_if_not_installed("vdiffr")
+}
+
 test_that("single endpoint import", {
 
   rx <- monolix2rx(file.path(pkgTheo, "theophylline_project.mlxtran"))
   expect_true(inherits(rx, "rxUi"))
-  if (requireNamespace("vdiffr", quietly=TRUE)) {
-    vdiffr::expect_doppelganger("single-endpoint-theo",
-                                plot(rx))
-    vdiffr::expect_doppelganger("single-endpoint-theo-p1",
-                                plot(rx, page=1))
-    vdiffr::expect_doppelganger("single-endpoint-theo-pall",
-                                plot(rx, page=TRUE))
-  }
+  .skipWithoutVdiffr(c("single-endpoint-theo", "single-endpoint-theo-p1",
+                       "single-endpoint-theo-pall"))
+  vdiffr::expect_doppelganger("single-endpoint-theo",
+                              plot(rx))
+  vdiffr::expect_doppelganger("single-endpoint-theo-p1",
+                              plot(rx, page=1))
+  vdiffr::expect_doppelganger("single-endpoint-theo-pall",
+                              plot(rx, page=TRUE))
 })
 
 test_that("multiple endpoint import", {
 
   rx <- monolix2rx(file.path(pkgTheo, "parent_metabolite_project.mlxtran"))
   expect_true(inherits(rx, "rxUi"))
-  if (requireNamespace("vdiffr", quietly=TRUE)) {
-    vdiffr::expect_doppelganger("multiple-endpoint-theo",
-                                plot(rx))
-    vdiffr::expect_doppelganger("multiple-endpoint-theo-p1",
-                                plot(rx, page=1))
-    vdiffr::expect_doppelganger("multiple-endpoint-theo-pall",
-                                plot(rx, page=TRUE))
-  }
+  .skipWithoutVdiffr(c("multiple-endpoint-theo", "multiple-endpoint-theo-p1",
+                       "multiple-endpoint-theo-pall"))
+  vdiffr::expect_doppelganger("multiple-endpoint-theo",
+                              plot(rx))
+  vdiffr::expect_doppelganger("multiple-endpoint-theo-p1",
+                              plot(rx, page=1))
+  vdiffr::expect_doppelganger("multiple-endpoint-theo-pall",
+                              plot(rx, page=TRUE))
 })
 
 test_that("dose routing follows the administration table", {
