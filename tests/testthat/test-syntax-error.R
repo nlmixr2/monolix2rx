@@ -54,11 +54,15 @@ test_that("a report shows each source line once, with its own number", {
   ))
 })
 
-test_that("a translation error report lists the whole record", {
+test_that("a translation error report has its header and the whole record", {
   .rep <- .syntaxErrorReport("x = 1\ny = inftDose\nz = 2")
   expect_identical(conditionMessage(.rep$err),
                    "'inftDose' Monolix declaration not supported in translation")
-  expect_identical(utils::tail(.rep$out, 4L), c(
+  expect_identical(.rep$out, c(
+    "[LONGITUDINAL] EQUATION: syntax error:",
+    strrep("=", 80),
+    ":ERR: 'inftDose' Monolix declaration not supported in translation:",
+    "",
     ":001: x = 1",
     ":002: y = inftDose",
     ":003: z = 2",
