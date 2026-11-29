@@ -1,5 +1,4 @@
 #define getLine monolix2rx_err_getLine
-#define _rxode2_reallyHasAfter _monolix2rx_reallyHasAfter
 #define trans_syntax_error_report_fn0 monolix2rx_trans_syntax_error_report_fn0
 #define printSyntaxErrorHeader monolix2rx_printSyntaxErrorHeader
 #define printPriorLines monolix2rx_printPriorLines
@@ -8,8 +7,6 @@
 #define trans_syntax_error_report_fn monolix2rx_trans_syntax_error_report_fn
 #define printLineNumberAlone monolix2rx_printLineNumberAlone
 #define printErrorLineHighlight1 monolix2rx_printErrorLineHighlight1
-#define printErrorLineHighligt2afterCol monolix2rx_printErrorLineHighligt2afterCol
-#define printErrorLineHighligt2after monolix2rx_printErrorLineHighligt2after
 #define printErrorLineHighlight2 monolix2rx_printErrorLineHighlight2
 #define printErrorLineHiglightRegion monolix2rx_printErrorLineHiglightRegion
 #define updateSyntaxCol monolix2rx_updateSyntaxCol
@@ -58,9 +55,6 @@ extern int lastSyntaxErrorLine;
 extern int lastStrLoc;
 extern const char *lastStr;
 extern char * rc_dup_str(const char *s, const char *e);
-
-
-extern int _rxode2_reallyHasAfter;
 
 extern const char *record;
 
@@ -116,7 +110,7 @@ static inline void printPriorLines(Parser *p) {
   }
 }
 
-static inline void printErrorInfo(Parser *p, char *err, char *after, int printLine) {
+static inline void printErrorInfo(Parser *p, char *err, int printLine) {
   if (printLine) {
     if (isEsc) {
       Rprintf("\n\033[1m:%03d:\033[0m %s:\n", p->user.loc.line, err);
@@ -125,27 +119,14 @@ static inline void printErrorInfo(Parser *p, char *err, char *after, int printLi
       Rprintf("\n:%03d: %s:\n", p->user.loc.line, err);
     }
   } else {
-    if (_rxode2_reallyHasAfter == 1 && after){
-      if (isEsc){
-        Rprintf(_("\n\n\033[1m%s syntax error after\033[0m '\033[35m\033[1m%s\033[0m':\n"),  record, after);
-      }
-      else {
-        Rprintf(_("\n\n%s syntax error after '%s'\n"),  record, after);
-      }
-      if (firstErr.s[0] == 0) {
-        sAppend(&firstErr, _("%s syntax error after '%s':\n"), record, after);
-      }
+    if (isEsc){
+      Rprintf(_("\n\n\033[1m%s syntax error\033[0m:\n"), record);
     }
     else{
-      if (isEsc){
-        Rprintf(_("\n\n\033[1m%s syntax error\033[0m:\n"), record);
-      }
-      else{
-        Rprintf(_("\n\n%s syntax error:\n"), record);
-      }
-      if (firstErr.s[0] == 0) {
-        sAppend(&firstErr, "%s syntax error:\n", record);
-      }
+      Rprintf(_("\n\n%s syntax error:\n"), record);
+    }
+    if (firstErr.s[0] == 0) {
+      sAppend(&firstErr, "%s syntax error:\n", record);
     }
   }
 }
@@ -185,7 +166,6 @@ static inline void printErrorLineHighlightPoint(Parser *p) {
   if (syntaxErrorExtra > 0 && syntaxErrorExtra < 40){
     for (int i = syntaxErrorExtra; i--;) {
       sAppend(&sbErr1, "~");
-      _rxode2_reallyHasAfter=1;
     }
   }
   syntaxErrorExtra=0;
@@ -198,9 +178,8 @@ static inline void trans_syntax_error_report_fn(char *err) {
     printPriorLines(p);
     sClear(&sbErr1);
     sClear(&sbErr2);
-    _rxode2_reallyHasAfter = 0;
     printErrorLineHighlightPoint(p);
-    printErrorInfo(p, err, 0, 1);
+    printErrorInfo(p, err, 1);
     Rprintf("%s", sbErr1.s);
   }
   if (firstErr.s[0] == 0) {
@@ -220,7 +199,7 @@ static inline void printLineNumberAlone(Parser *p) {
   }
 }
 
-static inline void printErrorLineHighlight1(Parser *p, char *buf, char *after, int len) {
+static inline void printErrorLineHighlight1(Parser *p, char *buf, int len) {
   int i;
   for (i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppend(&sbErr1, "%c", buf[i]);
@@ -248,100 +227,37 @@ static inline void printErrorLineHighlight1(Parser *p, char *buf, char *after, i
   }
 }
 
-// # nocov start
-// Unreachable: monolix2rxSyntaxError() clears _rxode2_reallyHasAfter before
-// printErrorLineHiglightRegion(), so printErrorLineHighlight2() never takes
-// its "after" branch.
-static inline int printErrorLineHighligt2afterCol(Parser *p, char *buf, char *after, int len, int col) {
-  if (!col || col == len) return 0;
-  for (int i = 0; i < col; i++){
-    sAppend(&sbErr1, " ");
-    if (firstErr.s[0] == 0) {
-      sAppendN(&sbErr2, " ", 1);
-    }
-    if (i == len-2) { i++; break;}
-  }
-  len = p->user.loc.col - col;
-  if (len > 0 && len < 40){
-    for (int i = len; i--;) {
-      sAppend(&sbErr1, "~");
-      _rxode2_reallyHasAfter=1;
-      if (firstErr.s[0] == 0) {
-        sAppendN(&sbErr2, "~", 1);
-      }
-    }
-  }
-  if (isEsc) {
-    sAppend(&sbErr1, "\033[35m\033[1m^\033[0m");
-  }
-  else {
-    sAppend(&sbErr1, "^");
-  }
-  if (firstErr.s[0] == 0) {
-    sAppendN(&sbErr2, "^", 1);
-  }
-  return 1;
-}
-
-static inline void printErrorLineHighligt2after(Parser *p, char *buf, char *after, int len) {
-  int col = 0, lenv = strlen(after);
-  while (col != len && strncmp(buf + col, after, lenv) != 0) col++;
-  if (col == len) col = 0;
-  if (!printErrorLineHighligt2afterCol(p, buf, after, len, col)) {
-    for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
-      sAppend(&sbErr1, " ");
-      if (firstErr.s[0] == 0) {
-        sAppendN(&sbErr2, " ", 1);
-      }
-    }
-    if (isEsc) {
-      sAppend(&sbErr1, "\033[35m\033[1m^\033[0m");
-    }
-    else {
-      sAppend(&sbErr1, "^");
-    }
-    if (firstErr.s[0] == 0) {
-      sAppendN(&sbErr2, "^", 1);
-    }
-  }
-}
-// # nocov end
-
-static inline void printErrorLineHighlight2(Parser *p, char *buf, char *after, int len) {
+static inline void printErrorLineHighlight2(Parser *p, int len) {
   sAppend(&sbErr1, "\n      ");
   if (firstErr.s[0] == 0) {
     sAppendN(&sbErr2, "\n      ", 7);
   }
-  if (_rxode2_reallyHasAfter == 1 && after){
-    printErrorLineHighligt2after(p, buf, after, len); // # nocov: see above
-  } else {
-    for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
-      sAppendN(&sbErr1, " ", 1);
-      if (firstErr.s[0] == 0) {
-        sAppendN(&sbErr2, " ", 1);
-      }
-    }
-    if (isEsc) {
-      sAppendN(&sbErr1, "\033[35m\033[1m^\033[0m", 14);
-    }
-    else {
-      sAppendN(&sbErr1, "^", 1);
-    }
+  for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
+    sAppendN(&sbErr1, " ", 1);
     if (firstErr.s[0] == 0) {
-      sAppendN(&sbErr2, "^", 1);
+      sAppendN(&sbErr2, " ", 1);
     }
+  }
+  if (isEsc) {
+    sAppendN(&sbErr1, "\033[35m\033[1m^\033[0m", 14);
+  }
+  else {
+    sAppendN(&sbErr1, "^", 1);
+  }
+  if (firstErr.s[0] == 0) {
+    sAppendN(&sbErr2, "^", 1);
   }
 }
 
-static inline void printErrorLineHiglightRegion(Parser *p, char *after) {
+static inline void printErrorLineHiglightRegion(Parser *p) {
   // dparser may report many errors in one parse; release this line when done
   const void *vmax = vmaxget();
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
   if (lastSyntaxErrorLine < p->user.loc.line) lastSyntaxErrorLine++;
   printLineNumberAlone(p);
   int len= strlen(buf);
-  printErrorLineHighlight1(p, buf, after, len);
-  printErrorLineHighlight2(p, buf, after, len);
+  printErrorLineHighlight1(p, buf, len);
+  printErrorLineHighlight2(p, len);
   vmaxset(vmax);
 }
 
@@ -354,17 +270,12 @@ static inline void monolix2rxSyntaxError(struct D_Parser *ap) {
     printSyntaxErrorHeader();
     Parser *p = (Parser *)ap;
     printPriorLines(p);
-    char *after = 0;
-    ZNode *z = p->snode_hash.last_all ? p->snode_hash.last_all->zns.v[0] : 0;
-    while (z && z->pn->parse_node.start_loc.s == z->pn->parse_node.end)
-      z = (z->sns.v && z->sns.v[0]->zns.v) ? z->sns.v[0]->zns.v[0] : 0;
-    if (_rxode2_reallyHasAfter==1 && z && z->pn->parse_node.start_loc.s != z->pn->parse_node.end)
-      after = rc_dup_str(z->pn->parse_node.start_loc.s, z->pn->parse_node.end);
+    // read only p->user here: dparser's internal nodes (PNode, SNode) change
+    // layout with the flags dparser is built with (TRACK_PNODES)
     sClear(&sbErr1);
     sClear(&sbErr2);
-    _rxode2_reallyHasAfter = 0;
-    printErrorLineHiglightRegion(p, after);
-    printErrorInfo(p, 0, after, 0);
+    printErrorLineHiglightRegion(p);
+    printErrorInfo(p, 0, 0);
     Rprintf("%s", sbErr1.s);
     if (isFirstErr) {
       sAppend(&firstErr, "\n%s", sbErr2.s);
