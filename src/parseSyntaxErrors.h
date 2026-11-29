@@ -10,6 +10,7 @@
 #define printErrorLineHighlight2 monolix2rx_printErrorLineHighlight2
 #define printErrorLineHiglightRegion monolix2rx_printErrorLineHiglightRegion
 #define updateSyntaxCol monolix2rx_updateSyntaxCol
+#define passErrorLine monolix2rx_passErrorLine
 #define record monolix2rx_record
 
 #define rx_suppress_syntax_info monolix2rx_suppress_syntax_info
@@ -110,6 +111,14 @@ static inline void printPriorLines(Parser *p) {
   }
 }
 
+// The report has shown the error's line, so the lines it prints next, before
+// a later error or after the last one, start below it
+static inline void passErrorLine(Parser *p) {
+  if (lastSyntaxErrorLine <= p->user.loc.line) {
+    lastSyntaxErrorLine = p->user.loc.line + 1;
+  }
+}
+
 static inline void printErrorInfo(Parser *p, char *err, int printLine) {
   if (printLine) {
     if (isEsc) {
@@ -179,6 +188,7 @@ static inline void trans_syntax_error_report_fn(char *err) {
     sClear(&sbErr1);
     sClear(&sbErr2);
     printErrorLineHighlightPoint(p);
+    passErrorLine(p);
     printErrorInfo(p, err, 1);
     Rprintf("%s", sbErr1.s);
   }
@@ -253,12 +263,12 @@ static inline void printErrorLineHiglightRegion(Parser *p) {
   // dparser may report many errors in one parse; release this line when done
   const void *vmax = vmaxget();
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
-  if (lastSyntaxErrorLine < p->user.loc.line) lastSyntaxErrorLine++;
   printLineNumberAlone(p);
   int len= strlen(buf);
   printErrorLineHighlight1(p, buf, len);
   printErrorLineHighlight2(p, len);
   vmaxset(vmax);
+  passErrorLine(p);
 }
 
 
@@ -303,17 +313,20 @@ static inline void updateSyntaxCol(void) {
 static inline void finalizeSyntaxError(void) {
   if (firstErr.s[0] != 0) {
     if(!rx_suppress_syntax_info){
-      if (eBuf[eBufLast] != 0){
-        eBufLast++;
-        Rprintf("\n:%03d: ", lastSyntaxErrorLine);
-        while (eBufLast != 0 && eBuf[eBufLast] != '\n') {
-          eBufLast--;
-        }
-        for (; eBuf[eBufLast] != '\0'; eBufLast++){
-          if (eBuf[eBufLast] == '\n'){
-            Rprintf("\n:%03d: ", ++lastSyntaxErrorLine);
-          } else{
-            Rprintf("%c", eBuf[eBufLast]);
+      // the source lines from lastSyntaxErrorLine on, which the report has not
+      // shown yet
+      int line = 1;
+      const char *s = eBuf;
+      for (; *s != '\0' && line < lastSyntaxErrorLine; s++) {
+        if (*s == '\n') line++;
+      }
+      if (*s != '\0') {
+        Rprintf("\n:%03d: ", line);
+        for (; *s != '\0'; s++) {
+          if (*s == '\n') {
+            Rprintf("\n:%03d: ", ++line);
+          } else {
+            Rprintf("%c", *s);
           }
         }
       }
