@@ -141,6 +141,9 @@
   before the next error, and the source lines after the last error no
   longer start with an empty line carrying the error's line number.
 
+* The header of a translation error's report, such as `[LONGITUDINAL]
+  EQUATION: syntax error:`, no longer repeats the word "error".
+
 * Added thread-safety comment to `src/shared.c` documenting that the global
   parser state is intentionally not mutex-protected, consistent with R's
   single-threaded execution model.
