@@ -25,7 +25,6 @@ dparserPtrIni
 // All parse operations must occur on the R main thread.
 
 const char *record;
-int _rxode2_reallyHasAfter = 0;
 int rx_suppress_syntax_info = 0;
 sbuf sbErr1;
 sbuf sbErr2;
