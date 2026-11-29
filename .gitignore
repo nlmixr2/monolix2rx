@@ -1,6 +1,12 @@
 *.o
 *.so
+*.dll
+*.Rcheck/
+*.tar.gz
+.Rproj.user/
+.RData
 .Rhistory
+.Ruserdata
 revdep/
 /.vexp/
 /.claude/
